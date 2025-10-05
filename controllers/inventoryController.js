@@ -1,0 +1,232 @@
+const Product = require('../models/Product');
+const Category = require('../models/Category');
+const Transaction = require('../models/Transaction');
+const User = require('../models/User');
+
+// @desc    Get inventory with statistics and detailed filtering
+// @route   GET /inventory
+// @access  Private
+exports.getInventory = async (req, res) => {
+  try {
+    // Set page title
+    const title = 'Inventory Management';
+    
+    // Get filter parameters
+    const { 
+      category, 
+      name, 
+      status, 
+      size, 
+      color, 
+      minPrice, 
+      maxPrice, 
+      minQuantity, 
+      maxQuantity,
+      startDate,
+      endDate,
+      createdBy,
+      stockInStartDate,
+      stockInEndDate,
+      stockOutStartDate,
+      stockOutEndDate
+    } = req.query;
+    
+    // Build filter object for products
+    const filter = {};
+    
+    // Category filter
+    if (category) {
+      filter.category = category;
+    }
+    
+    // Product name filter (case-insensitive partial match)
+    if (name) {
+      filter.name = { $regex: name, $options: 'i' };
+    }
+    
+    // Size filter
+    if (size) {
+      filter.size = { $regex: size, $options: 'i' };
+    }
+    
+    // Color filter
+    if (color) {
+      filter.color = { $regex: color, $options: 'i' };
+    }
+    
+    // Price range filter
+    if (minPrice || maxPrice) {
+      filter.price = {};
+      if (minPrice) filter.price.$gte = parseFloat(minPrice);
+      if (maxPrice) filter.price.$lte = parseFloat(maxPrice);
+    }
+    
+    // Quantity range filter
+    if (minQuantity || maxQuantity) {
+      filter.quantity = {};
+      if (minQuantity) filter.quantity.$gte = parseInt(minQuantity);
+      if (maxQuantity) filter.quantity.$lte = parseInt(maxQuantity);
+    }
+    
+    // Status filter
+    if (status) {
+      if (status === 'in-stock') filter.quantity = { $gt: 10 };
+      else if (status === 'low-stock') filter.quantity = { $gte: 1, $lte: 10 };
+      else if (status === 'out-of-stock') filter.quantity = 0;
+    }
+    
+    // Created by filter
+    if (createdBy) {
+      filter.createdBy = createdBy;
+    }
+    
+    // Creation date range filter
+    if (startDate || endDate) {
+      filter.createdAt = {};
+      if (startDate) filter.createdAt.$gte = new Date(startDate);
+      if (endDate) filter.createdAt.$lte = new Date(endDate + 'T23:59:59.999Z');
+    }
+    
+    // Get products with filters
+    const products = await Product.find(filter)
+      .populate('category', 'name')
+      .populate('createdBy', 'name')
+      .sort({ name: 1 });
+    
+    // Get all categories for filter dropdown
+    const categories = await Category.find().select('name').sort({ name: 1 });
+    
+    // Get all users for creator filter dropdown
+    const users = await User.find().select('name').sort({ name: 1 });
+    
+    // Calculate comprehensive statistics
+    const totalProducts = await Product.countDocuments();
+    const totalCategories = await Category.countDocuments();
+    
+    // Stock level statistics
+    const inStockProducts = await Product.countDocuments({ quantity: { $gt: 10 } });
+    const lowStockProducts = await Product.countDocuments({ quantity: { $gte: 1, $lte: 10 } });
+    const outOfStockProducts = await Product.countDocuments({ quantity: 0 });
+    
+    // Total inventory value
+    const inventoryValue = await Product.aggregate([
+      { $match: filter },
+      { $group: { _id: null, totalValue: { $sum: { $multiply: ['$price', '$quantity'] } } } }
+    ]);
+    
+    // Transaction statistics for the filtered date range
+    const transactionFilter = {};
+    
+    // Stock In statistics
+    const stockInFilter = { type: 'Stock In' };
+    if (stockInStartDate || stockInEndDate) {
+      stockInFilter.date = {};
+      if (stockInStartDate) stockInFilter.date.$gte = new Date(stockInStartDate);
+      if (stockInEndDate) stockInFilter.date.$lte = new Date(stockInEndDate + 'T23:59:59.999Z');
+    }
+    
+    const totalStockIn = await Transaction.countDocuments(stockInFilter);
+    const stockInQuantity = await Transaction.aggregate([
+      { $match: stockInFilter },
+      { $group: { _id: null, totalQuantity: { $sum: '$quantity' } } }
+    ]);
+    
+    // Stock Out statistics
+    const stockOutFilter = { type: 'Stock Out' };
+    if (stockOutStartDate || stockOutEndDate) {
+      stockOutFilter.date = {};
+      if (stockOutStartDate) stockOutFilter.date.$gte = new Date(stockOutStartDate);
+      if (stockOutEndDate) stockOutFilter.date.$lte = new Date(stockOutEndDate + 'T23:59:59.999Z');
+    }
+    
+    const totalStockOut = await Transaction.countDocuments(stockOutFilter);
+    const stockOutQuantity = await Transaction.aggregate([
+      { $match: stockOutFilter },
+      { $group: { _id: null, totalQuantity: { $sum: '$quantity' } } }
+    ]);
+    
+    // Category-wise statistics
+    const categoryStats = await Product.aggregate([
+      { $match: filter },
+      {
+        $group: {
+          _id: '$category',
+          productCount: { $sum: 1 },
+          totalQuantity: { $sum: '$quantity' },
+          totalValue: { $sum: { $multiply: ['$price', '$quantity'] } }
+        }
+      },
+      {
+        $lookup: {
+          from: 'categories',
+          localField: '_id',
+          foreignField: '_id',
+          as: 'category'
+        }
+      },
+      {
+        $unwind: '$category'
+      },
+      {
+        $project: {
+          categoryName: '$category.name',
+          productCount: 1,
+          totalQuantity: 1,
+          totalValue: 1
+        }
+      },
+      { $sort: { totalValue: -1 } },
+      { $limit: 10 }
+    ]);
+    
+    // Recent transactions
+    const recentTransactions = await Transaction.find()
+      .populate('product', 'name')
+      .populate('performedBy', 'name')
+      .sort({ date: -1 })
+      .limit(10);
+    
+    res.render('inventory/index', {
+      title: 'Inventory',
+      products,
+      categories,
+      users,
+      statistics: {
+        totalProducts,
+        totalCategories,
+        inStockProducts,
+        lowStockProducts,
+        outOfStockProducts,
+        inventoryValue: inventoryValue[0]?.totalValue || 0,
+        totalStockIn,
+        totalStockInQuantity: stockInQuantity[0]?.totalQuantity || 0,
+        totalStockOut,
+        totalStockOutQuantity: stockOutQuantity[0]?.totalQuantity || 0,
+        categoryStats,
+        recentTransactions
+      },
+      filters: { 
+        category, 
+        name, 
+        status, 
+        size, 
+        color, 
+        minPrice, 
+        maxPrice, 
+        minQuantity, 
+        maxQuantity,
+        startDate,
+        endDate,
+        createdBy,
+        stockInStartDate,
+        stockInEndDate,
+        stockOutStartDate,
+        stockOutEndDate
+      }
+    });
+  } catch (error) {
+    console.error('Error fetching inventory:', error);
+    req.flash('error', 'Failed to fetch inventory');
+    res.redirect('/dashboard');
+  }
+};

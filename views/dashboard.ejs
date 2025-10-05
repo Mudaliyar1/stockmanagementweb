@@ -1,0 +1,217 @@
+<div class="container-fluid">
+  <h2 class="mb-4">Dashboard</h2>
+  
+  <div class="row">
+    <!-- Total Categories -->
+    <div class="col-md-3 mb-4">
+      <div class="card bg-primary text-white h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <h6 class="text-uppercase">Total Categories</h6>
+              <h2 class="mb-0" id="totalCategories">0</h2>
+            </div>
+            <i class="fas fa-tags fa-3x opacity-50"></i>
+          </div>
+        </div>
+        <div class="card-footer d-flex align-items-center justify-content-between">
+          <a href="/category" class="text-white">View Details</a>
+          <i class="fas fa-angle-right text-white"></i>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Total Products -->
+    <div class="col-md-3 mb-4">
+      <div class="card bg-success text-white h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <h6 class="text-uppercase">Total Products</h6>
+              <h2 class="mb-0" id="totalProducts">0</h2>
+            </div>
+            <i class="fas fa-box fa-3x opacity-50"></i>
+          </div>
+        </div>
+        <div class="card-footer d-flex align-items-center justify-content-between">
+          <a href="/product" class="text-white">View Details</a>
+          <i class="fas fa-angle-right text-white"></i>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Available Products -->
+    <div class="col-md-3 mb-4">
+      <div class="card bg-info text-white h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <h6 class="text-uppercase">Available Products</h6>
+              <h2 class="mb-0" id="availableProducts">0</h2>
+            </div>
+            <i class="fas fa-check-circle fa-3x opacity-50"></i>
+          </div>
+        </div>
+        <div class="card-footer d-flex align-items-center justify-content-between">
+          <a href="/inventory?status=Available" class="text-white">View Details</a>
+          <i class="fas fa-angle-right text-white"></i>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Out of Stock Products -->
+    <div class="col-md-3 mb-4">
+      <div class="card bg-danger text-white h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <h6 class="text-uppercase">Out of Stock</h6>
+              <h2 class="mb-0" id="outOfStockProducts">0</h2>
+            </div>
+            <i class="fas fa-exclamation-circle fa-3x opacity-50"></i>
+          </div>
+        </div>
+        <div class="card-footer d-flex align-items-center justify-content-between">
+          <a href="/inventory?status=Out of Stock" class="text-white">View Details</a>
+          <i class="fas fa-angle-right text-white"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <div class="row mt-4">
+    <!-- Recent Transactions -->
+    <div class="col-md-8 mb-4">
+      <div class="card">
+        <div class="card-header bg-white">
+          <h5 class="mb-0">Recent Transactions</h5>
+        </div>
+        <div class="card-body">
+          <div class="table-responsive">
+            <table class="table table-hover">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Type</th>
+                  <th>Quantity</th>
+                  <th>Date</th>
+                  <th>Performed By</th>
+                </tr>
+              </thead>
+              <tbody id="recentTransactions">
+                <tr>
+                  <td colspan="5" class="text-center">Loading transactions...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card-footer bg-white">
+          <a href="/history" class="btn btn-sm btn-primary">View All Transactions</a>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Low Stock Products -->
+    <div class="col-md-4 mb-4">
+      <div class="card">
+        <div class="card-header bg-white">
+          <h5 class="mb-0">Low Stock Products</h5>
+        </div>
+        <div class="card-body">
+          <ul class="list-group" id="lowStockProducts">
+            <li class="list-group-item text-center">Loading products...</li>
+          </ul>
+        </div>
+        <div class="card-footer bg-white">
+          <a href="/inventory" class="btn btn-sm btn-primary">View All Products</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Fetch dashboard data when page loads
+  document.addEventListener('DOMContentLoaded', function() {
+    // Fetch counts
+    fetch('/api/dashboard/counts')
+      .then(response => response.json())
+      .then(data => {
+        document.getElementById('totalCategories').textContent = data.categories;
+        document.getElementById('totalProducts').textContent = data.products;
+        document.getElementById('availableProducts').textContent = data.available;
+        document.getElementById('outOfStockProducts').textContent = data.outOfStock;
+      })
+      .catch(error => console.error('Error fetching counts:', error));
+    
+    // Fetch recent transactions
+    fetch('/api/dashboard/transactions')
+      .then(response => response.json())
+      .then(data => {
+        const transactionsTable = document.getElementById('recentTransactions');
+        
+        if (data.length === 0) {
+          transactionsTable.innerHTML = '<tr><td colspan="5" class="text-center">No transactions found</td></tr>';
+          return;
+        }
+        
+        let html = '';
+        data.forEach(transaction => {
+          html += `
+            <tr>
+              <td>${transaction.product.name}</td>
+              <td>
+                <span class="badge badge-${transaction.type === 'Stock In' ? 'success' : 'danger'}">
+                  ${transaction.type}
+                </span>
+              </td>
+              <td>${transaction.quantity}</td>
+              <td>${new Date(transaction.date).toLocaleDateString()}</td>
+              <td>${transaction.performedBy.name}</td>
+            </tr>
+          `;
+        });
+        
+        transactionsTable.innerHTML = html;
+      })
+      .catch(error => {
+        console.error('Error fetching transactions:', error);
+        document.getElementById('recentTransactions').innerHTML = 
+          '<tr><td colspan="5" class="text-center">Failed to load transactions</td></tr>';
+      });
+    
+    // Fetch low stock products
+    fetch('/api/dashboard/low-stock')
+      .then(response => response.json())
+      .then(data => {
+        const lowStockList = document.getElementById('lowStockProducts');
+        
+        if (data.length === 0) {
+          lowStockList.innerHTML = '<li class="list-group-item text-center">No low stock products</li>';
+          return;
+        }
+        
+        let html = '';
+        data.forEach(product => {
+          html += `
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+              <div>
+                <strong>${product.name}</strong>
+                <br>
+                <small class="text-muted">${product.category ? product.category.name : 'No Category'}</small>
+              </div>
+              <span class="badge badge-warning badge-pill">${product.quantity} left</span>
+            </li>
+          `;
+        });
+        
+        lowStockList.innerHTML = html;
+      })
+      .catch(error => {
+        console.error('Error fetching low stock products:', error);
+        document.getElementById('lowStockProducts').innerHTML = 
+          '<li class="list-group-item text-center">Failed to load products</li>';
+      });
+  });
+</script>

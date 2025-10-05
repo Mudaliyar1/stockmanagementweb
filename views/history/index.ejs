@@ -1,0 +1,124 @@
+<div class="container-fluid py-4">
+  <div class="row mb-4">
+    <div class="col-md-6">
+      <h1 class="h3">Transaction History</h1>
+    </div>
+    <div class="col-md-6">
+      <form id="filterForm" method="GET" class="row g-3 justify-content-md-end">
+        <div class="col-md-auto">
+          <div class="input-group">
+            <span class="input-group-text">From</span>
+            <input type="date" class="form-control" id="startDate" name="startDate" value="<%= filters.startDate %>">
+          </div>
+        </div>
+        <div class="col-md-auto">
+          <div class="input-group">
+            <span class="input-group-text">To</span>
+            <input type="date" class="form-control" id="endDate" name="endDate" value="<%= filters.endDate %>">
+          </div>
+        </div>
+        <div class="col-md-auto">
+          <select class="form-select" id="type" name="type">
+            <option value="">All Types</option>
+            <option value="in" <%= filters.type === 'in' ? 'selected' : '' %>>Stock In</option>
+            <option value="out" <%= filters.type === 'out' ? 'selected' : '' %>>Stock Out</option>
+          </select>
+        </div>
+        <div class="col-md-auto">
+          <select class="form-select" id="productId" name="productId">
+            <option value="">All Products</option>
+            <% products.forEach(product => { %>
+              <option value="<%= product._id %>" <%= filters.productId === product._id.toString() ? 'selected' : '' %>>
+                <%= product.name %>
+              </option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="col-md-auto">
+          <select class="form-select" id="categoryId" name="categoryId">
+            <option value="">All Categories</option>
+            <% categories.forEach(category => { %>
+              <option value="<%= category._id %>" <%= filters.categoryId === category._id.toString() ? 'selected' : '' %>>
+                <%= category.name %>
+              </option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="col-md-auto">
+          <button type="submit" class="btn btn-primary">Filter</button>
+          <a href="/history" class="btn btn-outline-secondary">Reset</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Transactions Table -->
+  <div class="card shadow-sm">
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-hover">
+          <thead>
+            <tr>
+              <th>Date & Time</th>
+              <th>Type</th>
+              <th>Product</th>
+              <th>Category</th>
+              <th>Quantity</th>
+              <th>User</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (transactions && transactions.length > 0) { %>
+              <% transactions.forEach(transaction => { %>
+                <tr>
+                  <td>
+                    <%= new Date(transaction.date).toLocaleDateString() %>
+                    <%= new Date(transaction.createdAt).toLocaleTimeString() %>
+                  </td>
+                  <td>
+                    <span class="badge bg-<%= transaction.type === 'Stock In' ? 'success' : 'warning' %>">
+                      <%= transaction.type %>
+                    </span>
+                  </td>
+                  <td><%= transaction.product ? transaction.product.name : 'N/A' %></td>
+                  <td><%= transaction.product && transaction.product.category ? transaction.product.category.name : 'N/A' %></td>
+                  <td><%= transaction.quantity %></td>
+                  <td><%= transaction.performedBy ? transaction.performedBy.name : 'N/A' %></td>
+                </tr>
+              <% }) %>
+            <% } else { %>
+              <tr>
+                <td colspan="6" class="text-center">No transactions found</td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    // Set max date for date inputs to today
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('startDate').max = today;
+    document.getElementById('endDate').max = today;
+    
+    // Ensure end date is not before start date
+    const startDateInput = document.getElementById('startDate');
+    const endDateInput = document.getElementById('endDate');
+    
+    startDateInput.addEventListener('change', function() {
+      if (endDateInput.value && startDateInput.value > endDateInput.value) {
+        endDateInput.value = startDateInput.value;
+      }
+    });
+    
+    endDateInput.addEventListener('change', function() {
+      if (startDateInput.value && endDateInput.value < startDateInput.value) {
+        startDateInput.value = endDateInput.value;
+      }
+    });
+  });
+</script>
