@@ -2,6 +2,8 @@ const Product = require('../models/Product');
 const Category = require('../models/Category');
 const Transaction = require('../models/Transaction');
 const User = require('../models/User');
+const PDFDocument = require('pdfkit');
+const ExcelJS = require('exceljs');
 
 // @desc    Get inventory with statistics and detailed filtering
 // @route   GET /inventory
@@ -228,5 +230,54 @@ exports.getInventory = async (req, res) => {
     console.error('Error fetching inventory:', error);
     req.flash('error', 'Failed to fetch inventory');
     res.redirect('/dashboard');
+  }
+};
+
+// @desc    Download inventory as Excel
+// @route   GET /inventory/download/excel
+// @access  Private
+exports.downloadInventoryExcel = async (req, res) => {
+  try {
+    const products = await Product.find()
+      .populate('category', 'name')
+      .populate('createdBy', 'name')
+      .sort({ name: 1 });
+
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Inventory Report');
+
+    worksheet.columns = [
+      { header: 'Product', key: 'name', width: 30 },
+      { header: 'Category', key: 'category', width: 20 },
+      { header: 'Size', key: 'size', width: 10 },
+      { header: 'Color', key: 'color', width: 15 },
+      { header: 'Price', key: 'price', width: 15 },
+      { header: 'Quantity', key: 'quantity', width: 15 },
+      { header: 'Status', key: 'status', width: 15 },
+      { header: 'Created By', key: 'createdBy', width: 20 }
+    ];
+
+    products.forEach(product => {
+      worksheet.addRow({
+        name: product.name,
+        category: product.category ? product.category.name : 'N/A',
+        size: product.size || 'N/A',
+        color: product.color || 'N/A',
+        price: `₹${product.price.toFixed(2)}`,
+        quantity: product.quantity,
+        status: product.quantity === 0 ? 'Out of Stock' : (product.quantity < 10 ? 'Low Stock' : 'Available'),
+        createdBy: product.createdBy ? product.createdBy.name : 'System'
+      });
+    });
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="inventory.xlsx"');
+
+    await workbook.xlsx.write(res);
+    res.end();
+  } catch (error) {
+    console.error('Error generating Excel inventory report:', error);
+    req.flash('error', 'Failed to generate Excel report');
+    res.redirect('/inventory');
   }
 };

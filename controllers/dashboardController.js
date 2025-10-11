@@ -10,10 +10,63 @@ exports.getDashboard = async (req, res) => {
   try {
     // Load style settings
     const settings = await StyleSettings.getSettings();
-    
+
+    // Fetch statistics
+    const totalProducts = await Product.countDocuments();
+    const totalCategories = await Category.countDocuments();
+    const totalTransactions = await Transaction.countDocuments();
+
+    const inventoryValueResult = await Product.aggregate([
+      {
+        $group: {
+          _id: null,
+          total: { $sum: { $multiply: ["$price", "$quantity"] } }
+        }
+      }
+    ]);
+    const inventoryValue = inventoryValueResult.length > 0 ? inventoryValueResult[0].total : 0;
+
+    const productsByCategory = await Product.aggregate([
+      {
+        $group: {
+          _id: "$category",
+          totalValue: { $sum: { $multiply: ["$price", "$quantity"] } },
+          count: { $sum: 1 }
+        }
+      },
+      {
+        $lookup: {
+          from: "categories",
+          localField: "_id",
+          foreignField: "_id",
+          as: "categoryDetails"
+        }
+      },
+      {
+        $unwind: "$categoryDetails"
+      },
+      {
+        $project: {
+          _id: 0,
+          categoryName: "$categoryDetails.name",
+          totalValue: 1,
+          count: 1
+        }
+      }
+    ]);
+
+    const statistics = {
+      totalProducts,
+      totalCategories,
+      totalTransactions,
+      inventoryValue,
+      productsByCategory
+    };
+
     res.render('dashboard', {
       title: 'Dashboard',
-      settings: settings
+      settings: settings,
+      statistics: statistics
     });
   } catch (error) {
     console.error('Error loading dashboard:', error);
@@ -78,6 +131,7 @@ exports.getLowStockProducts = async (req, res) => {
       quantity: { $gt: 0, $lt: 10 }
     })
       .populate('category', 'name')
+      .select('name quantity price category') // Include price and category
       .sort({ quantity: 1 })
       .limit(10);
 

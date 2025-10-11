@@ -21,9 +21,47 @@
       </div>
     </div>
     
+    <!-- User Management Card -->
+    <div class="col-md-3 mb-4">
+      <div class="card bg-primary text-white h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <h6 class="text-uppercase">User Management</h6>
+              <h2 class="mb-0" id="totalUsers">0</h2>
+            </div>
+            <i class="fas fa-users fa-3x opacity-50"></i>
+          </div>
+        </div>
+        <div class="card-footer d-flex align-items-center justify-content-between">
+          <a href="/admin" class="text-white">View Details</a>
+          <i class="fas fa-angle-right text-white"></i>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Transaction History Card -->
+    <div class="col-md-3 mb-4">
+      <div class="card bg-primary text-white h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <h6 class="text-uppercase">Transaction History</h6>
+              <h2 class="mb-0" id="totalTransactions">0</h2>
+            </div>
+            <i class="fas fa-history fa-3x opacity-50"></i>
+          </div>
+        </div>
+        <div class="card-footer d-flex align-items-center justify-content-between">
+          <a href="/history" class="text-white">View Details</a>
+          <i class="fas fa-angle-right text-white"></i>
+        </div>
+      </div>
+    </div>
+    
     <!-- Total Products -->
     <div class="col-md-3 mb-4">
-      <div class="card bg-success text-white h-100">
+      <div class="card bg-primary text-white h-100">
         <div class="card-body">
           <div class="d-flex justify-content-between align-items-center">
             <div>
@@ -42,7 +80,7 @@
     
     <!-- Available Products -->
     <div class="col-md-3 mb-4">
-      <div class="card bg-info text-white h-100">
+      <div class="card bg-primary text-white h-100">
         <div class="card-body">
           <div class="d-flex justify-content-between align-items-center">
             <div>
@@ -61,7 +99,7 @@
     
     <!-- Out of Stock Products -->
     <div class="col-md-3 mb-4">
-      <div class="card bg-danger text-white h-100">
+      <div class="card bg-primary text-white h-100">
         <div class="card-body">
           <div class="d-flex justify-content-between align-items-center">
             <div>
@@ -116,6 +154,40 @@
     <div class="col-md-4 mb-4">
       <div class="card">
         <div class="card-header bg-white">
+          <h5 class="mb-0">Total Inventory Value</h5>
+        </div>
+        <div class="card-body">
+          <h2 class="text-primary font-weight-bold">₹<%= statistics.inventoryValue.toLocaleString() %></h2>
+          <p class="text-muted">Current value of all products in stock.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4 mb-4">
+      <div class="card">
+        <div class="card-header bg-primary text-white">
+          <i class="fas fa-chart-pie"></i> Total Value by Category
+        </div>
+        <div class="card-body">
+          <ul class="list-group list-group-flush">
+            <% if (statistics.productsByCategory && statistics.productsByCategory.length > 0) { %>
+              <% statistics.productsByCategory.forEach(stat => { %>
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                  <%= stat.categoryName %>
+                  <span class="badge badge-primary badge-pill">₹<%= stat.totalValue.toLocaleString() %></span>
+                </li>
+              <% }); %>
+            <% } else { %>
+              <li class="list-group-item text-center">No categories with products found.</li>
+            <% } %>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4 mb-4">
+      <div class="card">
+        <div class="card-header bg-white">
           <h5 class="mb-0">Low Stock Products</h5>
         </div>
         <div class="card-body">
@@ -142,6 +214,8 @@
         document.getElementById('totalProducts').textContent = data.products;
         document.getElementById('availableProducts').textContent = data.available;
         document.getElementById('outOfStockProducts').textContent = data.outOfStock;
+        document.getElementById('totalUsers').textContent = data.users; // Assuming 'users' is returned from API
+        document.getElementById('totalTransactions').textContent = data.transactions; // Assuming 'transactions' is returned from API
       })
       .catch(error => console.error('Error fetching counts:', error));
     
@@ -199,9 +273,9 @@
               <div>
                 <strong>${product.name}</strong>
                 <br>
-                <small class="text-muted">${product.category ? product.category.name : 'No Category'}</small>
+                <small class="text-muted">Category: ${product.category.name} | Quantity: ${product.quantity}</small>
               </div>
-              <span class="badge badge-warning badge-pill">${product.quantity} left</span>
+              <span class="font-weight-bold">₹${product.price.toLocaleString()}</span>
             </li>
           `;
         });

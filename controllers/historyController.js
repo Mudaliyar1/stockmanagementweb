@@ -1,6 +1,7 @@
 const Transaction = require('../models/Transaction');
 const Product = require('../models/Product');
 const Category = require('../models/Category');
+const ExcelJS = require('exceljs');
 
 // @desc    Get transaction history
 // @route   GET /history
@@ -70,5 +71,92 @@ exports.getTransactionHistory = async (req, res) => {
     console.error('Error fetching transaction history:', error);
     req.flash('error', 'Failed to fetch transaction history');
     res.redirect('/dashboard');
+  }
+};
+
+// @desc    Download transaction history as Excel
+// @route   GET /history/download/excel
+// @access  Private
+exports.downloadHistoryExcel = async (req, res) => {
+  try {
+    const { startDate, endDate, type, product, category } = req.query;
+
+    const filter = {};
+
+    if (startDate && endDate) {
+      filter.date = {
+        $gte: new Date(startDate),
+        $lte: new Date(endDate + 'T23:59:59.999Z')
+      };
+    } else if (startDate) {
+      filter.date = { $gte: new Date(startDate) };
+    } else if (endDate) {
+      filter.date = { $lte: new Date(endDate + 'T23:59:59.999Z') };
+    }
+
+    if (type && ['Stock In', 'Stock Out'].includes(type)) {
+      filter.type = type;
+    }
+
+    if (product) {
+      filter.product = product;
+    }
+
+    if (category) {
+      const productsInCategory = await Product.find({ category }).select('_id');
+      const productIds = productsInCategory.map(p => p._id);
+      filter.product = { $in: productIds };
+    }
+
+    const transactions = await Transaction.find(filter)
+      .populate({
+        path: 'product',
+        select: 'name size color price',
+        populate: {
+          path: 'category',
+          select: 'name'
+        }
+      })
+      .populate('performedBy', 'name')
+      .sort({ date: -1, createdAt: -1 });
+
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Transaction History');
+
+    worksheet.columns = [
+      { header: 'Date', key: 'date', width: 20 },
+      { header: 'Type', key: 'type', width: 15 },
+      { header: 'Product Name', key: 'productName', width: 30 },
+      { header: 'Category', key: 'category', width: 20 },
+      { header: 'Size', key: 'size', width: 10 },
+      { header: 'Color', key: 'color', width: 15 },
+      { header: 'Price', key: 'price', width: 15 },
+      { header: 'Quantity', key: 'quantity', width: 15 },
+      { header: 'Performed By', key: 'performedBy', width: 20 }
+    ];
+
+    transactions.forEach(transaction => {
+      worksheet.addRow({
+        date: transaction.date.toLocaleDateString(),
+        type: transaction.type,
+        productName: transaction.product ? transaction.product.name : 'N/A',
+        category: transaction.product && transaction.product.category ? transaction.product.category.name : 'N/A',
+        size: transaction.product ? transaction.product.size : 'N/A',
+        color: transaction.product ? transaction.product.color : 'N/A',
+        price: transaction.product ? `₹${transaction.product.price.toFixed(2)}` : 'N/A',
+        quantity: transaction.quantity,
+        performedBy: transaction.performedBy ? transaction.performedBy.name : 'N/A'
+      });
+    });
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="transaction_history.xlsx"');
+
+    await workbook.xlsx.write(res);
+    res.end();
+  } catch (error) {
+    console.error('Error generating Excel transaction report:', error);
+    req.flash('error', 'Failed to generate Excel report');
+    res.redirect('/history');
   }
 };

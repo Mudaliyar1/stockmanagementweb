@@ -1,6 +1,9 @@
 const Product = require('../models/Product');
 const Category = require('../models/Category');
 const Transaction = require('../models/Transaction');
+const User = require('../models/User');
+const PDFDocument = require('pdfkit');
+const ExcelJS = require('exceljs');
 
 // @desc    Get all products with filtering
 // @route   GET /product
@@ -272,51 +275,49 @@ exports.deleteProduct = async (req, res) => {
   }
 };
 
-// Show delete product form
-exports.showDeleteProductForm = async (req, res) => {
-  try {
-    const productId = req.params.id;
-    const product = await Product.findById(productId)
-      .populate('category', 'name');
-    
-    if (!product) {
-      req.flash('error', 'Product not found');
-      return res.redirect('/product');
-    }
-    
-    res.render('product/delete', { 
-      title: 'Delete Product',
-      product
-    });
-  } catch (error) {
-    console.error('Error loading delete product form:', error);
-    req.flash('error', 'Failed to load delete product form');
-    res.redirect('/product');
-  }
-};
-
-// @desc    Delete a product
-// @route   POST /product/delete
+// @desc    Download products as Excel
+// @route   GET /product/download/excel
 // @access  Private
-exports.deleteProduct = async (req, res) => {
+exports.downloadProductExcel = async (req, res) => {
   try {
-    const { productId } = req.body;
+    const products = await Product.find()
+      .populate('category', 'name')
+      .populate('createdBy', 'name')
+      .sort({ name: 1 });
 
-    // Check if product exists
-    const product = await Product.findById(productId);
-    if (!product) {
-      req.flash('error', 'Product not found');
-      return res.redirect('/product');
-    }
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Product Report');
 
-    // Delete product
-    await Product.findByIdAndDelete(productId);
+    worksheet.columns = [
+      { header: 'Product', key: 'name', width: 30 },
+      { header: 'Category', key: 'category', width: 20 },
+      { header: 'Size', key: 'size', width: 10 },
+      { header: 'Color', key: 'color', width: 15 },
+      { header: 'Price', key: 'price', width: 15 },
+      { header: 'Quantity', key: 'quantity', width: 15 },
+      { header: 'Created By', key: 'createdBy', width: 20 }
+    ];
 
-    req.flash('success', 'Product deleted successfully');
-    res.redirect('/product');
+    products.forEach(product => {
+      worksheet.addRow({
+        name: product.name,
+        category: product.category ? product.category.name : 'N/A',
+        size: product.size || 'N/A',
+        color: product.color || 'N/A',
+        price: `₹${product.price.toFixed(2)}`,
+        quantity: product.quantity,
+        createdBy: product.createdBy ? product.createdBy.name : 'System'
+      });
+    });
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="products.xlsx"');
+
+    await workbook.xlsx.write(res);
+    res.end();
   } catch (error) {
-    console.error('Error deleting product:', error);
-    req.flash('error', 'Failed to delete product');
+    console.error('Error generating Excel product report:', error);
+    req.flash('error', 'Failed to generate Excel report');
     res.redirect('/product');
   }
 };

@@ -88,8 +88,8 @@
           </div>
           <div class="card-body">
             <div class="text-center">
-              <h2 class="text-primary font-weight-bold">$<%= statistics.inventoryValue.toLocaleString() %></h2>
-              <p class="text-muted">Total value of all products in inventory</p>
+              <h2 class="text-primary font-weight-bold">₹<%= statistics.inventoryValue.toLocaleString() %></h2>
+              <p class="text-muted">Current value of all products in stock.</p>
             </div>
           </div>
         </div>
@@ -130,7 +130,7 @@
                 <div class="mb-2">
                   <div class="d-flex justify-content-between">
                     <span><%= stat.categoryName %></span>
-                    <span class="font-weight-bold">$<%= stat.totalValue.toLocaleString() %></span>
+                    <span class="font-weight-bold">₹<%= stat.totalValue.toLocaleString() %></span>
                   </div>
                   <small class="text-muted"><%= stat.productCount %> products, <%= stat.totalQuantity %> items</small>
                 </div>
@@ -188,6 +188,14 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div class="row mb-4">
+    <div class="col-md-12 text-end">
+      <a href="/inventory/download/excel" class="btn btn-success" target="_blank">
+        <i class="fas fa-file-excel"></i> Download Excel
+      </a>
     </div>
   </div>
 
@@ -396,7 +404,7 @@
                       N/A
                     <% } %>
                   </td>
-                  <td>$<%= product.price.toFixed(2) %></td>
+                  <td>₹<%= product.price.toFixed(2) %></td>
                   <td><%= product.quantity %></td>
                   <td>
                     <% if (product.quantity === 0) { %>

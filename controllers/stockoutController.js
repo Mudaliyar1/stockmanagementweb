@@ -8,9 +8,15 @@ const Transaction = require('../models/Transaction');
 exports.getStockOutPage = async (req, res) => {
   try {
     const categories = await Category.find().sort({ name: 1 });
-    res.render('stockout/index', { 
+    const stockoutList = await Transaction.find({ type: 'Stock Out' })
+      .populate('product', 'name price')
+      .populate('performedBy', 'name')
+      .sort({ date: -1 });
+
+    res.render('stockout/index', {
       title: 'Stock Out',
-      categories 
+      categories,
+      stockoutList
     });
   } catch (error) {
     console.error('Error fetching categories for stock out:', error);

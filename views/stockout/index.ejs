@@ -190,3 +190,35 @@
     });
   });
 </script>
+
+<div class="row">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header bg-info text-white">
+        <h5 class="mb-0">Stock Out List</h5>
+      </div>
+      <div class="card-body">
+        <table class="table">
+          <thead>
+            <th>Product</th>
+            <th class="productPrice">Price</th>
+            <th>Quantity</th>
+          </thead>
+          <tbody class="product-list">
+            <% stockoutList.forEach(stockout => { %>
+              <tr>
+                <td class="productName"><%= stockout.product ? stockout.product.name : 'Product Not Available' %></td>
+                <td class="productPrice"><%= stockout.product ? stockout.product.price : 'N/A' %> ₹</td>
+                <td class="productQuantity"><%= stockout.quantity %></td>
+                <td><%= new Date(stockout.date).toLocaleDateString() %></td>
+                <td><%= stockout.performedBy ? stockout.performedBy.name : 'N/A' %></td>
+                <td>
+                  <span class="badge badge-danger">Stock Out</span>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
