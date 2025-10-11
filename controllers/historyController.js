@@ -158,5 +158,28 @@ exports.downloadHistoryExcel = async (req, res) => {
     console.error('Error generating Excel transaction report:', error);
     req.flash('error', 'Failed to generate Excel report');
     res.redirect('/history');
+    }
+  };
+
+// @desc    Delete transactions
+// @route   POST /history/delete
+// @access  Private
+exports.deleteTransactions = async (req, res) => {
+  try {
+    const { ids } = req.body;
+
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      req.flash('error', 'No transaction IDs provided for deletion.');
+      return res.status(400).json({ success: false, message: 'No transaction IDs provided.' });
+    }
+
+    await Transaction.deleteMany({ _id: { $in: ids } });
+
+    req.flash('success', 'Selected transactions deleted successfully.');
+    res.status(200).json({ success: true, message: 'Transactions deleted successfully.' });
+  } catch (error) {
+    console.error('Error deleting transactions:', error);
+    req.flash('error', 'Failed to delete transactions.');
+    res.status(500).json({ success: false, message: 'Failed to delete transactions.' });
   }
 };

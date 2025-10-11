@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { protect, hasPermission } = require('../middleware/auth');
-const { getTransactionHistory, downloadHistoryExcel } = require('../controllers/historyController');
+const { getTransactionHistory, downloadHistoryExcel, deleteTransactions } = require('../controllers/historyController');
 
 // @route   GET /history
 // @desc    Get transaction history
@@ -12,5 +12,10 @@ router.get('/', protect, hasPermission('history'), getTransactionHistory);
 // @desc    Download transaction history as Excel
 // @access  Private
 router.get('/download/excel', protect, hasPermission('history'), downloadHistoryExcel);
+
+// @route   POST /history/delete
+// @desc    Delete transactions
+// @access  Private
+router.post('/delete', protect, hasPermission('history'), deleteTransactions);
 
 module.exports = router;
